@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
 import { StatusBar } from 'expo-status-bar';
+import { AuthGate, authClient, getAccessToken } from './auth';
 
 type Message = { role: 'user' | 'assistant'; content: string };
 const prompts = [
@@ -12,6 +13,9 @@ const prompts = [
 // On native, configure the address of your development machine; never put secrets here.
 const API_URL = process.env.EXPO_PUBLIC_API_URL || (Platform.OS === 'web' ? '' : 'http://localhost:3001');
 export default function App() {
+  return <AuthGate>{signedIn => <Chat key={signedIn ? 'signed-in' : 'preview'} signedIn={signedIn} />}</AuthGate>;
+}
+function Chat({ signedIn }: { signedIn: boolean }) {
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
@@ -19,7 +23,9 @@ export default function App() {
   const requestReply = async (next: Message[]) => {
     setLoading(true); setError('');
     try {
-      const response = await fetch(`${API_URL}/api/chat`, { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({messages: next}) });
+      const token = signedIn ? await getAccessToken() : null;
+      if (signedIn && !token) throw new Error('Session expired');
+      const response = await fetch(`${API_URL}/api/chat`, { method:'POST', headers:{'Content-Type':'application/json', ...(token ? {Authorization:`Bearer ${token}`} : {})}, body:JSON.stringify({messages: next}) });
       if (!response.ok) throw new Error('Request failed');
       const data = await response.json();
       if (typeof data.message !== 'string' || !data.message.trim()) throw new Error('Invalid response');
@@ -34,7 +40,7 @@ export default function App() {
     await requestReply(next);
   };
   return <SafeAreaView style={styles.safe}><StatusBar style="dark"/><KeyboardAvoidingView style={styles.root} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-    <View style={styles.header}><View style={styles.brand}><View style={styles.logo}><MaterialCommunityIcons name="asterisk" size={23} color="#fff" /></View><Text style={styles.brandText}>zeal<Text style={styles.brandDot}>.</Text></Text></View><View style={styles.headerRight}><View style={styles.preview}><View style={styles.dot}/><Text style={styles.previewText}>EARLY PREVIEW</Text></View><Pressable accessibilityLabel="Start a new conversation" onPress={() => { if (!loading) { setMessages([]); setError(''); setInput(''); } }} style={styles.newChat}><Feather name="edit" size={18} color="#34382e"/></Pressable></View></View>
+    <View style={styles.header}><View style={styles.brand}><View style={styles.logo}><MaterialCommunityIcons name="asterisk" size={23} color="#fff" /></View><Text style={styles.brandText}>zeal<Text style={styles.brandDot}>.</Text></Text></View><View style={styles.headerRight}>{signedIn && <Pressable accessibilityLabel="Sign out" onPress={() => { void authClient?.auth.signOut({scope:'local'}); }} style={styles.newChat}><Feather name="log-out" size={18} color="#34382e"/></Pressable>}<View style={styles.preview}><View style={styles.dot}/><Text style={styles.previewText}>EARLY PREVIEW</Text></View><Pressable accessibilityLabel="Start a new conversation" onPress={() => { if (!loading) { setMessages([]); setError(''); setInput(''); } }} style={styles.newChat}><Feather name="edit" size={18} color="#34382e"/></Pressable></View></View>
     <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
       {messages.length === 0 ? <View style={styles.welcome}><View style={styles.eyebrow}><View style={styles.sparkle}><Feather name="star" size={13} color="#68754b"/></View><Text style={styles.eyebrowText}>A LITTLE HELP GOES A LONG WAY</Text></View><Text style={styles.heading}>Hello, I'm Zeal<Text style={styles.headingDot}>.</Text></Text><Text style={styles.subheading}>Your space to think bigger, get unstuck, and make things happen.</Text><View style={styles.divider}/><Text style={styles.sectionTitle}>What can we do together?</Text><Text style={styles.sectionSubtitle}>Start with a thought, a question, or a little inspiration.</Text><View style={styles.cards}>{prompts.map(p => <Pressable key={p.title} onPress={() => setInput(p.prompt)} style={({pressed}) => [styles.card, pressed && {opacity:.7}]}><View style={styles.cardIcon}><Feather name={p.icon} size={20} color="#5b6945"/></View><View style={styles.cardCopy}><Text style={styles.cardTitle}>{p.title}</Text><Text style={styles.cardSubtitle}>{p.subtitle}</Text></View><Feather name="arrow-up-right" size={18} color="#a4aa98"/></Pressable>)}</View><View style={styles.note}><Feather name="info" size={15} color="#81897a"/><Text style={styles.noteText}>Preview: responses may be mocked or sent to a configured cloud AI provider. Avoid sharing sensitive information.</Text></View></View> : <View style={styles.conversation}>{messages.map((m,i) => <View key={i} style={[styles.message, m.role === 'user' ? styles.userMessage : styles.agentMessage]}><Text style={styles.messageLabel}>{m.role === 'user' ? 'YOU' : 'ZEAL'}</Text><Text style={styles.messageText}>{m.content}</Text></View>)}{loading && <View style={styles.thinking}><ActivityIndicator size="small" color="#64734c"/><Text style={styles.noteText}> Zeal is thinking...</Text></View>}{!!error && <View><Text style={styles.error}>{error}</Text><Pressable accessibilityRole="button" onPress={() => { if (!loading) void requestReply(messages); }} style={styles.retry}><Text style={styles.retryText}>Retry message</Text></Pressable></View>}</View>}
     </ScrollView>
