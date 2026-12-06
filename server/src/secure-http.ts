@@ -1,10 +1,10 @@
-import { createServer } from 'node:http';
+import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { reply, validateMessages, type Provider } from './agent';
 import type { IdentityVerifier, Quota } from './protection';
 
 // Separate from the unauthenticated mock/development server. Never defaults to live without protection.
-export function createProtectedServer(provider: Provider, identity: IdentityVerifier, quota: Quota, origins: string[]) {
-  return createServer(async (req, res) => {
+export function createProtectedHandler(provider: Provider, identity: IdentityVerifier, quota: Quota, origins: string[]) {
+  return async (req: IncomingMessage & { body?: unknown }, res: ServerResponse) => {
     res.setHeader('Content-Type', 'application/json'); res.setHeader('Vary', 'Origin');
     res.setHeader('Cache-Control', 'no-store');
     const origin = req.headers.origin;
@@ -20,8 +20,14 @@ export function createProtectedServer(provider: Provider, identity: IdentityVeri
     if (!/^application\/json(?:\s*;|\s*$)/i.test(req.headers['content-type'] || '')) { res.writeHead(415).end(JSON.stringify({error:'Expected JSON'})); return; }
     let messages: unknown;
     try {
-      let body = ''; for await (const chunk of req) { body += chunk; if (Buffer.byteLength(body) > 130_000) throw new Error(); }
-      const parsed: unknown = JSON.parse(body);
+      let parsed: unknown;
+      if (req.body !== undefined) {
+        if (Buffer.byteLength(JSON.stringify(req.body)) > 130_000) throw new Error();
+        parsed = req.body;
+      } else {
+        let body = ''; for await (const chunk of req) { body += chunk; if (Buffer.byteLength(body) > 130_000) throw new Error(); }
+        parsed = JSON.parse(body);
+      }
       messages = (parsed && typeof parsed === 'object' ? (parsed as {messages?:unknown}).messages : undefined);
       validateMessages(messages);
     } catch { res.writeHead(400).end(JSON.stringify({error:'Invalid request'})); return; }
@@ -30,5 +36,8 @@ export function createProtectedServer(provider: Provider, identity: IdentityVeri
     } catch { res.writeHead(503).end(JSON.stringify({error:'Quota service unavailable'})); return; }
     try { const result = await reply(messages, provider); res.writeHead(200).end(JSON.stringify(result)); }
     catch { res.writeHead(502).end(JSON.stringify({error:'Model service unavailable'})); }
-  });
+  };
+}
+export function createProtectedServer(provider: Provider, identity: IdentityVerifier, quota: Quota, origins: string[]) {
+  return createServer(createProtectedHandler(provider, identity, quota, origins));
 }

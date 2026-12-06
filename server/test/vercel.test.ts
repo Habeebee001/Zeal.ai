@@ -16,3 +16,9 @@ test('Vercel route only returns mock output and validates inputs', async () => {
   assert.equal((await call('GET', {})).status, 405);
   assert.equal((await call('POST', {}, 'text/plain')).status, 415);
 });
+test('protected mode fails closed if configuration is missing', async () => {
+  const old = process.env.ZEAL_API_MODE;
+  process.env.ZEAL_API_MODE = 'protected';
+  try { assert.equal((await call('POST', {messages:[{role:'user',content:'hello'}]})).status, 503); }
+  finally { if (old === undefined) delete process.env.ZEAL_API_MODE; else process.env.ZEAL_API_MODE = old; }
+});
