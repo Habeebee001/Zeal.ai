@@ -1,0 +1,32 @@
+{
+  "name": "zeal",
+  "private": true,
+  "version": "0.1.0",
+  "scripts": {
+    "start": "expo start",
+    "web": "expo start --web --host 0.0.0.0",
+    "api": "tsx server/src/index.ts",
+    "test": "tsx --test server/test/*.test.ts",
+    "typecheck": "tsc --noEmit",
+    "verify:models": "tsx server/scripts/verify-models.ts",
+    "api:env": "node --env-file=server/.env.local --import tsx server/src/index.ts",
+    "verify:models:env": "node --env-file=server/.env.local --import tsx server/scripts/verify-models.ts",
+    "preview:build": "expo export --platform web",
+    "preview": "tsx server/scripts/preview.ts"
+  },
+  "dependencies": {
+    "@expo/vector-icons": "^15.0.3",
+    "expo": "~54.0.0",
+    "expo-status-bar": "~3.0.0",
+    "react": "19.1.0",
+    "react-dom": "19.1.0",
+    "react-native": "0.81.5",
+    "react-native-web": "^0.21.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "@types/react": "~19.1.0",
+    "tsx": "^4.19.0",
+    "typescript": "~5.9.2"
+  }
+}
