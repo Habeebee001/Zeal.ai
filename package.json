@@ -12,12 +12,15 @@
     "api:env": "node --env-file=server/.env.local --import tsx server/src/index.ts",
     "verify:models:env": "node --env-file=server/.env.local --import tsx server/scripts/verify-models.ts",
     "preview:build": "expo export --platform web",
-    "preview": "tsx server/scripts/preview.ts"
+    "preview": "tsx server/scripts/preview.ts",
+    "api:protected": "tsx server/src/secure-index.ts"
   },
   "dependencies": {
     "@expo/vector-icons": "^15.0.3",
     "expo": "~54.0.0",
     "expo-status-bar": "~3.0.0",
+    "jose": "^6.3.0",
+    "pg": "^8.23.1",
     "react": "19.1.0",
     "react-dom": "19.1.0",
     "react-native": "0.81.5",
@@ -25,6 +28,7 @@
   },
   "devDependencies": {
     "@types/node": "^22.0.0",
+    "@types/pg": "^8.23.1",
     "@types/react": "~19.1.0",
     "tsx": "^4.19.0",
     "typescript": "~5.9.2"

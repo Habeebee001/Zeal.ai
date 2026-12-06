@@ -11,8 +11,11 @@ export class MockProvider implements Provider {
     return `Zeal is in local preview mode. I routed your message to the ${role} role, but I can’t answer it yet because a real model provider hasn’t been configured. Your message was not sent to an AI provider.`;
   }
 }
-export async function reply(messages: Message[], provider: Provider = new MockProvider()) {
+export function validateMessages(messages: unknown): asserts messages is Message[] {
   if (!Array.isArray(messages) || messages.length === 0 || messages.length > 30 || messages.some(m => !m || !['user', 'assistant'].includes(m.role) || typeof m.content !== 'string' || !m.content.trim() || m.content.length > 4000) || messages[messages.length - 1].role !== 'user') throw new Error('Invalid messages');
+}
+export async function reply(messages: unknown, provider: Provider = new MockProvider()) {
+  validateMessages(messages);
   const role = routeTask(messages[messages.length - 1].content);
   return { message: await provider.respond(messages, role), route: role, mode: provider instanceof MockProvider ? 'mock' as const : 'live' as const };
 }
